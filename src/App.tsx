@@ -1,6 +1,4 @@
-import { Button } from "@/components/ui/button";
-import { SignedIn, SignedOut, SignInButton, UserButton } from "@clerk/clerk-react";
-import { Router, Routes, Route } from "react-router-dom";
+import {  Routes, Route } from "react-router-dom";
 import { PublicLayout } from "./layouts/public-layout";
 import HomePage from "./pages/HomePage";
 import AuthenticationLayout from "./layouts/auth-layout";
@@ -17,15 +15,7 @@ import Feedback from "./pages/feedback";
 
 function App() {
   return (
-      // {/* Global Auth UI */}
-      // <header className="p-4 flex justify-end">
-      //   <SignedOut>
-      //     <SignInButton />
-      //   </SignedOut>
-      //   <SignedIn>
-      //     <UserButton />
-      //   </SignedIn>
-      // </header>
+      
     <Routes>
 
       {/* public Routes */}

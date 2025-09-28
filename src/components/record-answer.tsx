@@ -39,7 +39,7 @@ interface AIResponse {
   feedback: string;
 }
 
-const RecordAnswer = ({
+ const RecordAnswer = ({
   question,
   isWebCam,
   setIsWebCam,

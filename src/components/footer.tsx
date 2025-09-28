@@ -44,7 +44,7 @@ const FooterLink: React.FC<FooterLinkProps> = ({ to, children }) => {
 
 const Footer = () => {
   return (
-    <div className="w-full bg-black text-gray-300 hover:text-gray-100 py-8">
+    <div className="w-full bg-black text-gray-300 hover:text-gray-100 py-8 border-t border-gray-600">
       <Container>
         <div className="grid grid-cols-1 md:grid-cols-4 gap-8">
           {/* First Column: Links */}

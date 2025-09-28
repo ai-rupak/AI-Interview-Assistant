@@ -1,22 +1,25 @@
-import { CustomBreadCrumb } from '@/components/custom-bread-crumb'
-import type { Interview } from '@/types';
-import React, { useEffect, useState } from 'react'
-import { useNavigate, useParams } from 'react-router-dom';
-import { LoaderPage } from './LoaderPage';
-import { doc, getDoc } from 'firebase/firestore';
-import { db } from '@/config/firebase.config';
-import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
-import { Lightbulb } from 'lucide-react';
-import QuestionSection from '@/components/question-section';
+/* eslint-disable @typescript-eslint/no-unused-vars */
+import { useEffect, useState } from "react";
+import { useNavigate, useParams } from "react-router-dom";
+import { doc, getDoc } from "firebase/firestore";
+import { db } from "@/config/firebase.config";
+import { CustomBreadCrumb } from "@/components/custom-bread-crumb";
 
-const MockInterviewPage = () => {
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Lightbulb } from "lucide-react";
+import { LoaderPage } from "./LoaderPage";
+import type { Interview } from "@/types";
+import { QuestionSection } from "@/components/question-section";
+
+ const MockInterviewPage = () => {
   const { interviewId } = useParams<{ interviewId: string }>();
   const [interview, setInterview] = useState<Interview | null>(null);
 
   const [isLoading, setIsLoading] = useState(false);
 
   const navigate = useNavigate();
-    useEffect(() => {
+
+  useEffect(() => {
     setIsLoading(true);
     const fetchInterview = async () => {
       if (interviewId) {
@@ -63,7 +66,7 @@ const MockInterviewPage = () => {
           },
         ]}
       />
-      
+
       <div className="w-full">
         <Alert className="bg-sky-100 border border-sky-200 p-4 rounded-lg flex items-start gap-3">
           <Lightbulb className="h-5 w-5 text-sky-600" />
@@ -90,9 +93,7 @@ const MockInterviewPage = () => {
           <QuestionSection questions={interview?.questions} />
         </div>
       )}
-
-      </div>
-  )
-}
-
-export default MockInterviewPage
+    </div>
+  );
+};
+export default MockInterviewPage;

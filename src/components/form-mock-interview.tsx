@@ -4,7 +4,7 @@ import { z } from "zod";
 import { FormProvider, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useParams } from "react-router-dom";
 import { useAuth } from "@clerk/clerk-react";
 import { toast } from "sonner";
 import { Headings } from "./headings";
@@ -23,6 +23,7 @@ import { Textarea } from "./ui/textarea";
 import { chatSession } from "@/scripts";
 import { addDoc, collection, doc, serverTimestamp, updateDoc } from "firebase/firestore";
 import { db } from "@/config/firebase.config";
+import { ResumeUpload } from "./resume-upload";
 
 interface FormMockInterviewProps {
   initialData: Interview | null;
@@ -50,7 +51,11 @@ export const FormMockInterview = ({ initialData }: FormMockInterviewProps) => {
   const { isValid, isSubmitting } = form.formState;
   const [loading, setLoading] = useState(false);
   const navigate = useNavigate();
+  const { interviewId } = useParams<{ interviewId: string }>();
   const { userId } = useAuth();
+  const [chatPrompt, setChatPrompt] = useState<string | null>(null);
+const [missingFields, setMissingFields] = useState<string[]>([]);
+const [candidateData, setCandidateData] = useState<any>({});
 
   const title = initialData
     ? initialData.position
@@ -58,9 +63,12 @@ export const FormMockInterview = ({ initialData }: FormMockInterviewProps) => {
 
   const breadCrumpPage = initialData ? initialData?.position : "Create";
   const actions = initialData ? "Save Changes" : "Create";
+  
   const toastMessage = initialData
     ? { title: "Updated..!", description: "Changes saved successfully..." }
     : { title: "Created..!", description: "New Mock Interview created..." };
+
+
   const cleanAiResponse = (responseText: string) => {
     // Step 1: Trim any surrounding whitespace
     let cleanText = responseText.trim();
@@ -84,71 +92,120 @@ export const FormMockInterview = ({ initialData }: FormMockInterviewProps) => {
     }
   };
 
-  const generateAiResponse = async (data: FormData) => {
-    const prompt = `
-        As an experienced prompt engineer, generate a JSON array containing 5 technical interview questions along with detailed answers based on the following job information. Each object in the array should have the fields "question" and "answer", formatted as follows:
+const generateAiResponse = async (data: FormData & typeof candidateData) => {
+  const prompt = `
+You are an AI interview assistant. 
+Generate EXACTLY 6 technical interview questions for a **${data.position}** role. 
+Use BOTH the job details and the candidate's resume to guide relevance.
 
-        [
-          { "question": "<Question text>", "answer": "<Answer text>" },
-          ...
-        ]
+Requirements:
+- 2 Easy questions
+- 2 Medium questions
+- 2 Hard questions
+- Focus on ${data.techStack} and related full stack concepts
+- Questions should align with ${data.experience} years of experience
+- Return ONLY a JSON array, strictly in this format:
 
-        Job Information:
-        - Job Position: ${data?.position}
-        - Job Description: ${data?.description}
-        - Years of Experience Required: ${data?.experience}
-        - Tech Stacks: ${data?.techStack}
+[
+  { "difficulty": "easy", "question": "..."  , "answer": "..." },
+  { "difficulty": "easy", "question": "..." , "answer": "..."},
+  { "difficulty": "medium", "question": "..." ,"answer": "..."},
+  { "difficulty": "medium", "question": "..." ,"answer": "..."},
+  { "difficulty": "hard", "question": "..." ,"answer": "..."},
+  { "difficulty": "hard", "question": "..." ,"answer": "..."}
+]
 
-        The questions should assess skills in ${data?.techStack} development and best practices, problem-solving, and experience handling complex requirements. Please format the output strictly as an array of JSON objects without any additional labels, code blocks, or explanations. Return only the JSON array with questions and answers.
-        `;
+Candidate Information:
+- Name: ${data.name}
+- Email: ${data.email}
+- Phone: ${data.phone}
 
-    const aiResult = await chatSession.sendMessage(prompt);
-    const cleanedResponse = cleanAiResponse(aiResult.response.text());
+Job Details:
+- Position: ${data.position}
+- Description: ${data.description}
+- Years of Experience: ${data.experience}
+- Tech Stack: ${data.techStack}
 
-    return cleanedResponse;
+Candidate Resume (raw text):
+${data.resumeText}
+`;
+
+  const aiResult = await chatSession.sendMessage(prompt);
+  const cleanedResponse = cleanAiResponse(aiResult.response.text());
+  return cleanedResponse;
+};
+const handleExtract = (data: any) => {
+  const candidate = {
+    name: data.name || "",
+    email: data.email || "",
+    phone: data.phone || "",
+    resumeText: data.rawText || "",
   };
 
-  const onSubmit = async (data: FormData) => {
-    try {
-      setLoading(true);
-      if (initialData) {
-        // update
-        if (isValid) {
-          const aiResult = await generateAiResponse(data);
-          console.log(aiResult);
-          await updateDoc(doc(db, "interviews", initialData?.id), {
-            questions: aiResult,
-            ...data,
-            updatedAt: serverTimestamp(),
-          }).catch((error) => console.log(error));
-          toast(toastMessage.title, { description: toastMessage.description });
-        }
-    }else{
-        // create a new mock interview
-        if (isValid) {
-          const aiResult = await generateAiResponse(data);
-            console.log(aiResult);
-            await addDoc(collection(db, "interviews"), {
-            ...data,
-            userId,
-            questions: aiResult,
-            createdAt: serverTimestamp(),
-          });
+  let missing: string[] = [];
+  if (!candidate.name) missing.push("name");
+  if (!candidate.email) missing.push("email");
+  if (!candidate.phone) missing.push("phone");
 
-          toast(toastMessage.title, { description: toastMessage.description });
-            
-        }
-    }
-    navigate("/generate", { replace: true });
-    } catch (error) {
-      console.log(error);
-      toast.error("Error..", {
-        description: `Something went wrong. Please try again later`,
+  setCandidateData(candidate);
+  setMissingFields(missing);
+
+  if (missing.length > 0) {
+    setChatPrompt(`Hi! I could not find your ${missing[0]} in your resume. Could you please provide it?`);
+  } else {
+    // Save temporarily in localStorage until final submit
+    localStorage.setItem("candidateData", JSON.stringify(candidate));
+    toast.success("Resume details extracted! Please complete the job info form.");
+  }
+};
+const onSubmit = async (data: FormData) => {
+  try {
+    setLoading(true);
+
+    // ✅ Merge job details (form) + candidate data (resume + name/email/phone)
+    const mergedData = {
+      ...data,
+      ...candidateData,
+      userId,
+    };
+
+    // ✅ Pass full merged data into AI
+    const aiResult = await generateAiResponse(mergedData);
+
+    if (initialData) {
+      // update interview
+      await updateDoc(doc(db, "interviews", initialData.id), {
+        ...mergedData,
+        questions: aiResult,
+        updateAt: serverTimestamp(),
       });
-    } finally {
-      setLoading(false);
+    } else {
+      // create new interview
+      await addDoc(collection(db, "interviews"), {
+        ...mergedData,
+        questions: aiResult,
+        createdAt: serverTimestamp(),
+        updateAt: serverTimestamp(),
+      });
     }
-  };
+
+    // ✅ Save to localStorage for refresh persistence
+    localStorage.setItem(
+      "interviewData",
+      JSON.stringify({ ...mergedData, questions: aiResult })
+    );
+
+    toast(toastMessage.title, { description: toastMessage.description });
+    navigate(`/generate/interview/${interviewId}`, { replace: true });
+  } catch (error) {
+    console.error(error);
+    toast.error("Error..", {
+      description: "Something went wrong. Please try again later",
+    });
+  } finally {
+    setLoading(false);
+  }
+};
   useEffect(() => {
     if (initialData) {
       form.reset({
@@ -159,6 +216,9 @@ export const FormMockInterview = ({ initialData }: FormMockInterviewProps) => {
       });
     }
   }, [initialData, form]);
+  
+
+
   return (
     <div className="w-full flex-col space-y-4">
       {" "}
@@ -169,7 +229,7 @@ export const FormMockInterview = ({ initialData }: FormMockInterviewProps) => {
       <div className="mt-4 flex items-center justify-between w-full">
         <Headings title={title} isSubHeading />
 
-        {!initialData && (
+        {initialData && (
           <Button size={"icon"} variant={"ghost"}>
             <Trash2 className="min-w-4 min-h-4 text-red-500" />
           </Button>
@@ -177,6 +237,57 @@ export const FormMockInterview = ({ initialData }: FormMockInterviewProps) => {
       </div>
       <Separator className="my-4" />
       <div className="my-6"></div>
+      {chatPrompt && (
+        <div className="mt-6 p-4 border rounded-lg bg-gray-50">
+          <p className="font-semibold mb-2">Chatbot</p>
+          <p className="mb-2">{chatPrompt}</p>
+
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              const input = (e.currentTarget.elements.namedItem("chatInput") as HTMLInputElement).value;
+              if (!input) return;
+
+              // Save user response
+              const currentField = missingFields[0];
+              const updatedData = { ...candidateData, [currentField]: input };
+
+              setCandidateData(updatedData);
+
+              // Remove the answered field
+              const remaining = missingFields.slice(1);
+
+              if (remaining.length > 0) {
+                setMissingFields(remaining);
+                setChatPrompt(`Thanks! Now could you please provide your ${remaining[0]}?`);
+              } else {
+                // ✅ All fields collected
+                await addDoc(collection(db, "candidates"), {
+                  ...updatedData,
+                  createdAt: serverTimestamp(),
+                });
+                setChatPrompt(null);
+                toast.success("All details collected! Proceeding to interview...");
+                
+              }
+            }}
+            className="flex gap-2"
+          >
+            <input
+              type="text"
+              name="chatInput"
+              placeholder="Type your answer..."
+              className="flex-1 border rounded p-2"
+            />
+            <Button type="submit" size="sm">Send</Button>
+          </form>
+        </div>
+      )}
+
+      <div className="max-w-lg mx-auto mt-10">
+        {/* <h1 className="text-xl font-bold mb-4">Upload Your Resume</h1> */}
+        <ResumeUpload onExtract={handleExtract} />
+      </div>
       <FormProvider {...form}>
         <form
           onSubmit={form.handleSubmit(onSubmit)}
@@ -295,6 +406,7 @@ export const FormMockInterview = ({ initialData }: FormMockInterviewProps) => {
           </div>
         </form>
       </FormProvider>
+      
     </div>
   );
 };

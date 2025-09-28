@@ -22,9 +22,9 @@ export const NavigationRoutes = ({
           to={route.href}
           className={({ isActive }) =>
             cn(
-              "text-base text-neutral-600",
-              isActive && "text-neutral-900 font-semibold"
-            )
+                    "text-base text-gray-300 hover:text-orange-400 transition-colors px-3 py-2 rounded-lg hover:bg-gray-800 ml-2",
+                    isActive && "text-orange-400 font-semibold bg-gray-800"
+                  )
           }
         >
           {route.label}

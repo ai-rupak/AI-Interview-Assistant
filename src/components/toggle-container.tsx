@@ -8,7 +8,6 @@ import {
 } from "@/components/ui/sheet"
 import { useAuth } from "@clerk/clerk-react";
 import { Menu } from "lucide-react"
-import React from 'react'
 import { NavLink } from "react-router-dom";
 import { NavigationRoutes } from "./navigation-routes";
 import { cn } from "@/lib/utils";
@@ -19,7 +18,7 @@ const ToggleContainer  = () => {
     <div>
     
         <Sheet>
-        <SheetTrigger className="block md:hidden"><Menu/></SheetTrigger>
+        <SheetTrigger className="block md:hidden text-white"><Menu/></SheetTrigger>
         <SheetContent>
             <SheetHeader>
             <SheetTitle/>

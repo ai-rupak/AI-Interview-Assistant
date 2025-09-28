@@ -59,7 +59,7 @@ const Dashboard = () => {
         />
         <Link to={"/generate/create"}>
           <Button size={"sm"}>
-            <Plus /> Add New
+            <Plus /> Create New Session
           </Button>
         </Link>
       </div>
@@ -95,7 +95,7 @@ const Dashboard = () => {
             <Link to={"/generate/create"} className="mt-4">
               <Button size={"sm"}>
                 <Plus className="min-w-5 min-h-5 mr-1" />
-                Add New
+                Create New Session
               </Button>
             </Link>
           </div>

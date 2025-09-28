@@ -8,7 +8,11 @@ export interface User{
   createdAt: Timestamp | FieldValue;
   updateAt: Timestamp | FieldValue;
 }
-
+export interface Question {
+  question: string;
+  answer: string;
+  difficulty?: "easy" | "medium" | "hard";
+}
 export interface Interview {
   id: string;
   position: string;
@@ -16,7 +20,11 @@ export interface Interview {
   experience: number;
   userId: string;
   techStack: string;
-  questions: { question: string; answer: string }[];
+  name: string;
+  email: string;
+  phone: string;
+  resumeText: string;
+  questions: Question[];
   createdAt: Timestamp;
   updateAt: Timestamp;
 }
